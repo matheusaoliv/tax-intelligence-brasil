@@ -1,4 +1,4 @@
-import { NotFoundException } from '@nestjs/common';
+import { NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
 import { FiscalEngineGateway } from './fiscal-engine.gateway';
 import { CalculationsService } from './calculations.service';
@@ -8,6 +8,7 @@ describe('CalculationsService tenant isolation', () => {
     fiscalCalculation: {
       findMany: jest.fn(),
       findFirst: jest.fn(),
+      create: jest.fn(),
     },
   };
   const service = new CalculationsService(
@@ -32,5 +33,12 @@ describe('CalculationsService tenant isolation', () => {
     expect(prisma.fiscalCalculation.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: 'calculation-from-b', organizationId: 'organization-a' } }),
     );
+  });
+
+  it('rejects schema-invalid input with 422 before persisting or calling the engine', async () => {
+    const actor = { sessionId: 's', userId: 'u', organizationId: 'organization-a', role: 'OWNER' };
+    await expect(service.create({ engine: 'RTC_REGIME_REGULAR', inputPayload: { id: 'x' } }, actor))
+      .rejects.toThrow(UnprocessableEntityException);
+    expect(prisma.fiscalCalculation.create).not.toHaveBeenCalled();
   });
 });

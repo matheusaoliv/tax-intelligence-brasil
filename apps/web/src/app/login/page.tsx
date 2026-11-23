@@ -1,6 +1,7 @@
 'use client';
 
 import { FormEvent, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ApiError, apiRequest } from '@/lib/api';
 
@@ -65,10 +66,10 @@ export default function LoginPage() {
 
   return (
     <main className="auth-layout">
-      <a className="brand auth-brand" href="/">
+      <Link className="brand auth-brand" href="/">
         <span className="brand-mark">TI</span>
         <span>TAX INTELLIGENCE <b>BRASIL</b></span>
-      </a>
+      </Link>
       <section className="auth-card">
         <p className="eyebrow">{registerMode ? 'COMECE SUA OPERAÇÃO' : 'ACESSO À PLATAFORMA'}</p>
         <h1>{registerMode ? 'Crie sua conta.' : 'Bem-vindo de volta.'}</h1>

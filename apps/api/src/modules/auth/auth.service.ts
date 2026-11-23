@@ -7,6 +7,13 @@ import { LoginDto } from './dto/login.dto';
 
 const SESSION_DURATION_MS = 8 * 60 * 60 * 1000;
 
+// Verified against when the e-mail is unknown so response time does not reveal registered accounts.
+let dummyPasswordHash: Promise<string> | undefined;
+function getDummyPasswordHash(): Promise<string> {
+  dummyPasswordHash ??= argon2.hash(randomBytes(32).toString('base64url'), { type: argon2.argon2id });
+  return dummyPasswordHash;
+}
+
 function hashToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
@@ -65,7 +72,8 @@ export class AuthService {
       where: { email },
       include: { memberships: { include: { organization: { select: { id: true, name: true, slug: true } } } } },
     });
-    if (!user || !(await argon2.verify(user.passwordHash, input.password))) {
+    const passwordMatches = await argon2.verify(user?.passwordHash ?? await getDummyPasswordHash(), input.password);
+    if (!user || !passwordMatches) {
       throw new UnauthorizedException('E-mail ou senha inválidos.');
     }
 

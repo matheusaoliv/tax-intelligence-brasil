@@ -5,6 +5,7 @@ import { PrismaService } from '../database/prisma.service';
 import { AuthenticatedRequest } from '../auth/session-auth.guard';
 import { CreateCalculationDto } from './dto/create-calculation.dto';
 import { EngineGatewayError, FiscalEngineGateway } from './fiscal-engine.gateway';
+import { validateEngineInput } from './engine-input.schemas';
 
 const ENGINE_INFO = {
   [FiscalEngine.RTC_REGIME_REGULAR]: {
@@ -27,6 +28,15 @@ export class CalculationsService {
   ) {}
 
   async create(input: CreateCalculationDto, actor: AuthenticatedRequest['user']) {
+    try {
+      validateEngineInput(input.engine, input.inputPayload);
+    } catch {
+      throw new UnprocessableEntityException({
+        message: 'Entrada do cálculo inválida para o motor selecionado. Revise os campos obrigatórios.',
+        errorCode: 'ENGINE_INPUT_INVALID',
+      });
+    }
+
     if (input.companyId) {
       const company = await this.prisma.company.findFirst({
         where: { id: input.companyId, organizationId: actor.organizationId },

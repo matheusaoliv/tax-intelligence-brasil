@@ -1,6 +1,7 @@
 'use client';
 
 import { FormEvent, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ApiError, apiRequest } from '@/lib/api';
 
@@ -12,6 +13,10 @@ type CalculationDetail = Calculation & { engineCommitSha: string; engineReposito
 type DocumentRecord = { id: string; type: string; status: string; createdAt: string };
 type MemberRecord = { role: string; createdAt: string; user: { id: string; email: string; displayName: string } };
 type AuditRecord = { id: string; action: string; resourceType: string; createdAt: string; actorUserId: string | null };
+
+const STATUS_LABELS: Record<string, string> = { RECEIVED: 'Recebido', PROCESSING: 'Processando', SUCCEEDED: 'Concluído', FAILED: 'Falhou' };
+const ROLE_LABELS: Record<string, string> = { OWNER: 'Proprietário', ADMIN: 'Administrador', ACCOUNTANT: 'Contador', OPERATOR: 'Operador', VIEWER: 'Consulta' };
+const label = (labels: Record<string, string>, value: string) => labels[value] ?? value;
 
 export default function WorkspacePage() {
   const router = useRouter();
@@ -28,6 +33,15 @@ export default function WorkspacePage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [messageIsError, setMessageIsError] = useState(false);
+  function showError(error: unknown, fallback: string) {
+    setMessageIsError(true);
+    setMessage(error instanceof Error ? error.message : fallback);
+  }
+  function showSuccess(text: string) {
+    setMessageIsError(false);
+    setMessage(text);
+  }
   const [legalName, setLegalName] = useState('');
   const [taxIdentifier, setTaxIdentifier] = useState('');
   const [selectedCompanyId, setSelectedCompanyId] = useState('');
@@ -63,7 +77,7 @@ export default function WorkspacePage() {
         await loadWorkspace();
       } catch (error) {
         if (active && error instanceof ApiError && error.status === 401) router.replace('/login');
-        else if (active) setMessage('Não foi possível carregar os dados da organização.');
+        else if (active) showError(null, 'Não foi possível carregar os dados da organização.');
       } finally {
         if (active) setLoading(false);
       }
@@ -87,9 +101,9 @@ export default function WorkspacePage() {
       setCompanies((current) => [company, ...current]);
       setLegalName('');
       setTaxIdentifier('');
-      setMessage('Empresa cadastrada.');
+      showSuccess('Empresa cadastrada.');
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Não foi possível cadastrar a empresa.');
+      showError(error, 'Não foi possível cadastrar a empresa.');
     } finally {
       setBusy(false);
     }
@@ -113,9 +127,9 @@ export default function WorkspacePage() {
         }),
       });
       setCalculations((current) => [calculation, ...current]);
-      setMessage('Solicitação enviada ao motor fiscal.');
+      showSuccess('Solicitação enviada ao motor fiscal.');
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Não foi possível executar o cálculo.');
+      showError(error, 'Não foi possível executar o cálculo.');
     } finally {
       setBusy(false);
     }
@@ -126,7 +140,7 @@ export default function WorkspacePage() {
       const detail = await apiRequest<CalculationDetail>('/calculations/' + id);
       setSelectedCalculation(detail);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Não foi possível abrir o resultado.');
+      showError(error, 'Não foi possível abrir o resultado.');
     }
   }
 
@@ -146,9 +160,9 @@ export default function WorkspacePage() {
       });
       setDocuments((current) => [document, ...current]);
       setXml('');
-      setMessage('DANFSe gerado e armazenado.');
+      showSuccess('DANFSe gerado e armazenado.');
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Não foi possível gerar o DANFSe.');
+      showError(error, 'Não foi possível gerar o DANFSe.');
     } finally {
       setBusy(false);
     }
@@ -159,7 +173,7 @@ export default function WorkspacePage() {
       const result = await apiRequest<{ url: string; expiresInSeconds: number }>('/documents/' + id + '/download');
       window.location.assign(result.url);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Não foi possível obter o documento.');
+      showError(error, 'Não foi possível obter o documento.');
     }
   }
 
@@ -174,9 +188,9 @@ export default function WorkspacePage() {
       });
       setMembers((current) => [...current, member]);
       setMemberEmail('');
-      setMessage('Membro adicionado à organização.');
+      showSuccess('Membro adicionado à organização.');
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Não foi possível adicionar o membro.');
+      showError(error, 'Não foi possível adicionar o membro.');
     } finally {
       setBusy(false);
     }
@@ -187,7 +201,7 @@ export default function WorkspacePage() {
     finally { router.replace('/login'); }
   }
 
-  if (loading) return <main className="shell loading-state">Carregando ambiente...</main>;
+  if (loading) return <main className="shell loading-state" role="status" aria-busy="true">Carregando ambiente...</main>;
 
   const canManageCompanies = ['OWNER', 'ADMIN', 'ACCOUNTANT'].includes(user?.role ?? '');
   const canOperateFiscal = ['OWNER', 'ADMIN', 'ACCOUNTANT', 'OPERATOR'].includes(user?.role ?? '');
@@ -197,9 +211,9 @@ export default function WorkspacePage() {
   return (
     <main className="shell workspace">
       <header className="topbar">
-        <a className="brand" href="/" aria-label="Tax Intelligence Brasil">
+        <Link className="brand" href="/" aria-label="Tax Intelligence Brasil">
           <span className="brand-mark">TI</span><span>TAX INTELLIGENCE <b>BRASIL</b></span>
-        </a>
+        </Link>
         <div className="account-area">
           <span className="environment">{organization?.name ?? 'Organização'}</span>
           <button className="quiet-button" onClick={logout}>Sair</button>
@@ -212,10 +226,10 @@ export default function WorkspacePage() {
           <h1>{organization?.name ?? 'Sua organização'}</h1>
           <p className="intro">Ambiente fiscal integrado. Acesse empresas, motores de cálculo e documentos em um único espaço.</p>
         </div>
-        <span className="role-chip">{user?.role ?? 'MEMBRO'}</span>
+        <span className="role-chip">{user ? label(ROLE_LABELS, user.role) : 'Membro'}</span>
       </section>
 
-      {message && <p className="notice" role="status">{message}</p>}
+      {message && <p className={messageIsError ? 'notice notice-error' : 'notice'} role={messageIsError ? 'alert' : 'status'}>{message}</p>}
 
       <section className="metric-grid" aria-label="Resumo da organização">
         <article className="metric-card"><span>EMPRESAS</span><strong>{companies.length}</strong><small>Cadastros nesta organização</small></article>
@@ -258,20 +272,20 @@ export default function WorkspacePage() {
           )}
           <div className="record-list">
             {calculations.slice(0, 5).map((item) => (
-              <div className="record-row" key={item.id}><div><strong>{item.engine === 'RTC_REGIME_REGULAR' ? 'Regime Regular' : 'Simples Nacional'}</strong><small>Motor {item.engineVersion}</small></div><div className="record-actions"><span className="status-chip">{item.status}</span><button className="text-button compact" onClick={() => void viewCalculation(item.id)}>Ver resultado</button></div></div>
+              <div className="record-row" key={item.id}><div><strong>{item.engine === 'RTC_REGIME_REGULAR' ? 'Regime Regular' : 'Simples Nacional'}</strong><small>Motor {item.engineVersion} · {new Date(item.createdAt).toLocaleString('pt-BR')}</small></div><div className="record-actions"><span className="status-chip">{label(STATUS_LABELS, item.status)}</span><button className="text-button compact" onClick={() => void viewCalculation(item.id)}>Ver resultado</button></div></div>
             ))}
             {calculations.length === 0 && <p className="empty-state">Nenhum cálculo registrado.</p>}
           </div>
           {selectedCalculation && (
             <div className="calculation-detail">
               <div className="panel-heading">
-                <div><p className="eyebrow">RESPOSTA ORIGINAL DO MOTOR</p><h3>{selectedCalculation.engineVersion} · {selectedCalculation.status}</h3></div>
+                <div><p className="eyebrow">RESPOSTA ORIGINAL DO MOTOR</p><h3>{selectedCalculation.engineVersion} · {label(STATUS_LABELS, selectedCalculation.status)}</h3></div>
                 <button className="quiet-button" onClick={() => setSelectedCalculation(null)}>Fechar</button>
               </div>
               <p className="detail-meta">Commit: {selectedCalculation.engineCommitSha}</p>
               {selectedCalculation.errorCode && <p className="form-error">Código: {selectedCalculation.errorCode}</p>}
-              <pre>{JSON.stringify(selectedCalculation.originalOutput, null, 2) ?? 'Sem resposta armazenada.'}</pre>
-              {selectedCalculation.responseMetadata && <details><summary>Metadados do motor</summary><pre>{JSON.stringify(selectedCalculation.responseMetadata, null, 2)}</pre></details>}
+              <pre>{selectedCalculation.originalOutput == null ? 'Sem resposta armazenada.' : JSON.stringify(selectedCalculation.originalOutput, null, 2)}</pre>
+              {selectedCalculation.responseMetadata != null && <details><summary>Metadados do motor</summary><pre>{JSON.stringify(selectedCalculation.responseMetadata, null, 2)}</pre></details>}
             </div>
           )}
         </article>
@@ -291,7 +305,7 @@ export default function WorkspacePage() {
           <div className="record-list">
             {documents.slice(0, 5).map((item) => (
               <div className="record-row" key={item.id}><div><strong>DANFSe</strong><small>{new Date(item.createdAt).toLocaleString('pt-BR')}</small></div>
-                {item.status === 'SUCCEEDED' ? <button className="text-button compact" onClick={() => void downloadDocument(item.id)}>Baixar PDF</button> : <span className="status-chip">{item.status}</span>}
+                {item.status === 'SUCCEEDED' ? <button className="text-button compact" onClick={() => void downloadDocument(item.id)}>Baixar PDF</button> : <span className="status-chip">{label(STATUS_LABELS, item.status)}</span>}
               </div>
             ))}
             {documents.length === 0 && <p className="empty-state">Nenhum documento processado.</p>}
@@ -318,7 +332,7 @@ export default function WorkspacePage() {
             {members.map((member) => (
               <div className="record-row" key={member.user.id}>
                 <div><strong>{member.user.displayName}</strong><small>{member.user.email}</small></div>
-                <span className="status-chip">{member.role}</span>
+                <span className="status-chip">{label(ROLE_LABELS, member.role)}</span>
               </div>
             ))}
             {members.length === 0 && <p className="empty-state">Nenhum membro cadastrado.</p>}

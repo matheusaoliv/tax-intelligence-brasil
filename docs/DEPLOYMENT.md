@@ -7,6 +7,8 @@ Este guia descreve a implantação técnica. Nenhuma credencial de produção é
 - `DATA_ENCRYPTION_KEY`: 32 bytes aleatórios em Base64, armazenados em secret manager.
 - `WEB_ORIGIN`: origem HTTPS exata do frontend; aceita lista separada por vírgula.
 - `SESSION_COOKIE_SAME_SITE`: `lax` para mesmo site; `none` quando frontend e API estiverem em sites distintos. `none` exige HTTPS.
+- `TRUST_PROXY`: número de proxies reversos à frente da API (Railway: `1`). Sem isso o rate limit usa o IP do proxy e bloqueia todos os usuários juntos.
+- `API_DOCS_ENABLED`: Swagger fica desligado com `NODE_ENV=production`, exceto se `true`.
 - `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`: bucket privado compatível com S3.
 - `REGIME_REGULAR_ENGINE_URL`, `SIMPLES_NACIONAL_ENGINE_URL`, `DANFSE_ENGINE_URL`: endereços internos dos motores.
 

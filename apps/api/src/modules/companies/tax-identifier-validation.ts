@@ -24,7 +24,7 @@ function validateCnpj(value: string): boolean {
 }
 
 export function normalizeAndValidateTaxIdentifier(input: string): string {
-  const value = input.replace(/[.\/-]/g, '').toUpperCase();
+  const value = input.replace(/[./-]/g, '').toUpperCase();
   const valid = value.length === 11 ? validateCpf(value) : value.length === 14 && validateCnpj(value);
   if (!valid) {
     throw new UnprocessableEntityException('CPF ou CNPJ inválido. Confira os caracteres e os dígitos verificadores.');

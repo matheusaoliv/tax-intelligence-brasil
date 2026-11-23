@@ -29,3 +29,6 @@ out/
 .idea/
 .vscode/*
 !.vscode/extensions.json
+# generated
+next-env.d.ts
+*.tsbuildinfo
